@@ -3428,6 +3428,9 @@ class GraphStore:
         inherited = inheritance.inherited_method(owner, bare_name)
         if inherited is not None:
             return [inherited], owner
+        if receiver == "super":
+            # A missing parent is no evidence for the override itself.
+            return [], None
         if receiver in _SELF_RECEIVERS or receiver in _SUPER_RECEIVERS:
             # A trait, or a parent the graph cannot name, may hold it; leave
             # the call to the usual evidence, as before.

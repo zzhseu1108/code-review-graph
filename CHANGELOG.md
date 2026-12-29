@@ -43,6 +43,9 @@
 
 ### Fixed
 
+- In Java, TypeScript and JavaScript, an override calling `super.method()`
+  now links to the ancestor that declares the method. If the parent is
+  missing, the call stays unresolved instead of looking recursive (#1369).
 - C# calls through `?.` and `///` summaries are in the graph again on a new
   install, which brings tree-sitter-c-sharp 0.25. It reads both in another
   shape, so they were left out. The next `update` reads every C# file again to

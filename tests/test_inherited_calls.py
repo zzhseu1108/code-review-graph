@@ -126,6 +126,52 @@ def test_inherited_self_call_through_a_subclass_binds(tmp_path):
     assert {result["name"] for result in callers["results"]} == {"run", "load"}
 
 
+def test_super_calls_bypass_the_override(tmp_path):
+    store = _build(tmp_path, {
+        "u/Base.java": "package u; class Base { void setup() {} }",
+        "u/Child.java": (
+            "package u; class Child extends Base { void setup() { super.setup(); } }"
+        ),
+        "parent.ts": "export class Parent { open() {} }",
+        "page.ts": (
+            "import { Parent } from './parent.ts';\n"
+            "class Page extends Parent { open() { super.open(); } }"
+        ),
+        "view.js": (
+            "class ViewBase { render() {} }\n"
+            "class View extends ViewBase { render() { super.render(); } }"
+        ),
+    })
+    try:
+        setup = _call_from(store, "Child.setup", "setup")
+        opened = _call_from(store, "Page.open", "open")
+        render = _call_from(store, "View.render", "render")
+    finally:
+        store.close()
+
+    root = tmp_path.resolve()
+    assert setup["target"] == f"{root}/u/Base.java::Base.setup"
+    assert opened["target"] == f"{root}/parent.ts::Parent.open"
+    assert render["target"] == f"{root}/view.js::ViewBase.render"
+
+
+def test_super_call_to_an_unknown_ancestor_is_not_recursive(tmp_path):
+    store = _build(tmp_path, {
+        "Item.java": (
+            "class Item extends External { Object clone() { return super.clone(); } }"
+        ),
+        "widget.ts": "class Widget extends External { draw() { super.draw(); } }",
+    })
+    try:
+        clone = _call_from(store, "Item.clone", "clone")
+        draw = _call_from(store, "Widget.draw", "draw")
+    finally:
+        store.close()
+
+    assert clone["target"] == "clone"
+    assert draw["target"] == "draw"
+
+
 def test_two_levels_up_through_a_generic_abstract_class(tmp_path):
     store = _build(tmp_path, TS_BASE)
     root = tmp_path.resolve()

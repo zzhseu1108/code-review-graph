@@ -18754,7 +18754,7 @@ class CodeParser:
             return None, None
 
         method = property_node.text.decode("utf-8", errors="replace")
-        if object_node.type in ("identifier", "simple_identifier", "self", "this"):
+        if object_node.type in ("identifier", "simple_identifier", "self", "this", "super"):
             return (
                 object_node.text.decode("utf-8", errors="replace"),
                 method,
@@ -19948,10 +19948,9 @@ class CodeParser:
             field = children[0].child_by_field_name("field")
             if owner is not None and owner.type == "this" and field is not None:
                 receiver_name = field.text.decode("utf-8", errors="replace")
-        elif method_name and children[0].type == "this" and children[1].type == ".":
-            # ``this.ping()``: the object's own class, or the ancestor that
-            # declares ``ping``.
-            receiver_name = "this"
+        elif method_name and children[0].type in ("this", "super") and children[1].type == ".":
+            # The graph-wide resolver starts at the parent for super.ping().
+            receiver_name = children[0].type
 
         return method_name, receiver_name
 
@@ -25777,12 +25776,14 @@ class CodeParser:
             # children therefore missed every class base.
             clauses: list = []
             for child in node.children:
-                if child.type == "class_heritage":
+                # JavaScript puts the base directly under class_heritage,
+                # without TypeScript's intermediate extends_clause.
+                if child.type == "class_heritage" and language != "javascript":
                     clauses.extend(child.children)
                 else:
                     clauses.append(child)
             for clause in clauses:
-                if clause.type not in _TS_HERITAGE_CLAUSES:
+                if clause.type not in _TS_HERITAGE_CLAUSES and clause.type != "class_heritage":
                     continue
                 for sub in clause.children:
                     if sub.type in ("identifier", "type_identifier", "nested_identifier"):
